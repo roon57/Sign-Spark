@@ -113,13 +113,14 @@ function nextRound() {
   // Teacher tip
   tipEl.textContent = `✋ ${TEACHER_TIPS[state.current]}`;
 
-  // Render choices
+  // Render choices — letters hidden behind ? until child picks
   choicesEl.innerHTML = '';
   state.choices.forEach(letter => {
     const btn = document.createElement('button');
-    btn.className     = 'choice-btn';
-    btn.textContent   = letter;
-    btn.setAttribute('aria-label', `Letter ${letter}`);
+    btn.className = 'choice-btn';
+    btn.dataset.letter = letter;
+    btn.textContent = '?';
+    btn.setAttribute('aria-label', 'Choice button');
     btn.addEventListener('click', () => handleChoice(letter, btn));
     choicesEl.appendChild(btn);
   });
@@ -131,8 +132,12 @@ function handleChoice(letter, btn) {
   if (state.answered) return;
   state.answered = true;
 
-  // Disable all buttons
-  document.querySelectorAll('.choice-btn').forEach(b => b.disabled = true);
+  // Reveal all letters and disable buttons
+  document.querySelectorAll('.choice-btn').forEach(b => {
+    b.textContent = b.dataset.letter;
+    b.setAttribute('aria-label', `Letter ${b.dataset.letter}`);
+    b.disabled = true;
+  });
 
   const correct = letter === state.current;
 
@@ -147,14 +152,16 @@ function handleChoice(letter, btn) {
     setTimeout(() => { hideFeedback(); nextRound(); }, NEXT_DELAY);
   } else {
     btn.classList.add('wrong');
-    // Highlight correct
+    // Reveal and highlight the correct button
     document.querySelectorAll('.choice-btn').forEach(b => {
-      if (b.textContent === state.current) b.classList.add('reveal');
+      if (b.dataset.letter === state.current) {
+        b.textContent = state.current;
+        b.setAttribute('aria-label', `Letter ${state.current}`);
+        b.classList.add('reveal');
+      }
     });
-    const fb = WRONG_FEEDBACK[Math.floor(Math.random() * WRONG_FEEDBACK.length)];
-    showFeedback(fb, 'bad');
     playTones([220], 0.3, 'sawtooth');
-    setTimeout(() => { hideFeedback(); nextRound(); }, WRONG_DELAY);
+    setTimeout(() => nextRound(), WRONG_DELAY);
   }
 }
 
@@ -193,17 +200,23 @@ function setProgress(done) {
 
 // ── Audio ──────────────────────────────────────────────────────
 let audioCtx;
-function ac() { return audioCtx || (audioCtx = new (window.AudioContext || window.webkitAudioContext)()); }
+function ac() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  // Resume if browser suspended it (required after user gesture)
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
 function playTones(freqs, dur, type='sine') {
   freqs.forEach((f, i) => setTimeout(() => {
     try {
-      const o = ac().createOscillator(), g = ac().createGain();
-      o.connect(g); g.connect(ac().destination);
+      const ctx = ac();
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
       o.type = type; o.frequency.value = f;
-      g.gain.setValueAtTime(0.28, ac().currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, ac().currentTime + dur);
-      o.start(); o.stop(ac().currentTime + dur);
-    } catch(_) {}
+      g.gain.setValueAtTime(0.28, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      o.start(); o.stop(ctx.currentTime + dur);
+    } catch(e) { console.warn('Audio error:', e); }
   }, i * 120));
 }
 
@@ -261,6 +274,6 @@ document.addEventListener('keydown', e => {
   const idx = parseInt(e.key) - 1;
   if (idx >= 0 && idx < state.choices.length) {
     const btns = document.querySelectorAll('.choice-btn');
-    if (btns[idx]) { e.preventDefault(); btns[idx].click(); }
+    if (btns[idx] && !btns[idx].disabled) { e.preventDefault(); btns[idx].click(); }
   }
 });

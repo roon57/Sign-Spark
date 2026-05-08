@@ -113,14 +113,14 @@ function nextRound() {
   // Teacher tip
   tipEl.textContent = `✋ ${TEACHER_TIPS[state.current]}`;
 
-  // Render choices — letters hidden behind ? until child picks
+  // Render choices
   choicesEl.innerHTML = '';
   state.choices.forEach(letter => {
     const btn = document.createElement('button');
     btn.className = 'choice-btn';
     btn.dataset.letter = letter;
-    btn.textContent = '?';
-    btn.setAttribute('aria-label', 'Choice button');
+    btn.textContent = letter;
+    btn.setAttribute('aria-label', `Letter ${letter}`);
     btn.addEventListener('click', () => handleChoice(letter, btn));
     choicesEl.appendChild(btn);
   });

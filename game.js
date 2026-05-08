@@ -134,8 +134,6 @@ function handleChoice(letter, btn) {
 
   // Reveal all letters and disable buttons
   document.querySelectorAll('.choice-btn').forEach(b => {
-    b.textContent = b.dataset.letter;
-    b.setAttribute('aria-label', `Letter ${b.dataset.letter}`);
     b.disabled = true;
   });
 
